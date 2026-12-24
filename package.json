@@ -1,0 +1,45 @@
+{
+  "name": "gambit-agent-mcp",
+  "version": "0.1.0",
+  "description": "Agente de aperturas de ajedrez por MCP: Stockfish 19, bases de Lichess, preparación de rivales e informes",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbulgarini/gambit-agent-mcp.git"
+  },
+  "homepage": "https://github.com/mbulgarini/gambit-agent-mcp#readme",
+  "bugs": "https://github.com/mbulgarini/gambit-agent-mcp/issues",
+  "keywords": [
+    "mcp",
+    "chess",
+    "ajedrez",
+    "openings",
+    "stockfish",
+    "lichess"
+  ],
+  "type": "module",
+  "bin": {
+    "gambit-agent-mcp": "src/server.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "start:http": "node src/server.js --http",
+    "tool": "node src/cli.js",
+    "test": "node --test test/*.test.js",
+    "test:package": "node test/paquete.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "chess.js": "^1.4.0",
+    "stockfish": "19.0.2",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  }
+}

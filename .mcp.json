@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "ajedrez": { "command": "sh", "args": ["${CLAUDE_PROJECT_DIR:-.}/start.sh"] }
+  }
+}
