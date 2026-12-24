@@ -2,6 +2,8 @@
 
 **Un analista de aperturas para tu asistente de IA.** Conecta Claude, u otro cliente MCP, con Stockfish 19 y con las bases de partidas de Lichess para investigar líneas, preparar rivales y jugar contra el motor conversando en lenguaje normal.
 
+Creado por **[Marco Bulgarini Torres](https://www.linkedin.com/in/marco-bulgarini-torres-918a34249/)**.
+
 [![Pruebas](https://github.com/mbulgarini/gambit-agent-mcp/actions/workflows/pruebas.yml/badge.svg)](https://github.com/mbulgarini/gambit-agent-mcp/actions/workflows/pruebas.yml)
 [![Licencia: GPL-3.0](https://img.shields.io/badge/licencia-GPL--3.0-blue.svg)](LICENSE)
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933.svg)](https://nodejs.org)
@@ -227,8 +229,12 @@ npm run tool -- analizar_motor '{"jugadas":"1.e4 c5 2.Nf3 d6","segundos":30}'
 
 Los errores y las propuestas son bienvenidos en [Issues](https://github.com/mbulgarini/gambit-agent-mcp/issues). Incluye la línea o el FEN y, si puedes, la salida de la herramienta.
 
+## Autor
+
+**Marco Bulgarini Torres** · [LinkedIn](https://www.linkedin.com/in/marco-bulgarini-torres-918a34249/) · [GitHub](https://github.com/mbulgarini)
+
 ## Licencia
 
-[GPL-3.0](LICENSE). Usa [Stockfish.js](https://github.com/nmrugg/stockfish.js), también GPL-3.0, que npm instala como dependencia. Las piezas del tablero son las «cburnett», de Colin M.L. Burnett (GPL v2 o posterior), y la imagen se genera con [resvg-wasm](https://github.com/thx/resvg-js) (MPL-2.0).
+Copyright © 2026 Marco Bulgarini Torres. Publicado bajo la licencia [GPL-3.0](LICENSE). Usa [Stockfish.js](https://github.com/nmrugg/stockfish.js), también GPL-3.0, que npm instala como dependencia. Las piezas del tablero son las «cburnett», de Colin M.L. Burnett (GPL v2 o posterior), y la imagen se genera con [resvg-wasm](https://github.com/thx/resvg-js) (MPL-2.0).
 
 Proyecto independiente, sin relación con Lichess, Chess.com, Stockfish ni Anthropic.

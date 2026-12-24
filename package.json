@@ -2,6 +2,10 @@
   "name": "gambit-agent-mcp",
   "version": "0.1.0",
   "description": "Agente de aperturas de ajedrez por MCP: Stockfish 19, bases de Lichess, preparación de rivales e informes",
+  "author": {
+    "name": "Marco Bulgarini Torres",
+    "url": "https://www.linkedin.com/in/marco-bulgarini-torres-918a34249/"
+  },
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
