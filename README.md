@@ -174,12 +174,14 @@ En `.claude/skills/` hay tres guías que Claude Code carga al abrirse en esta ca
 | Variable | Significado |
 |---|---|
 | `LICHESS_TOKEN` | Token personal de Lichess, sin permisos. Necesario para consultar partidas |
-| `STOCKFISH_PATH` | Ruta de un Stockfish nativo, más rápido. Si falta, se usa la versión WebAssembly incluida |
+| `STOCKFISH_PATH` | Ruta de un Stockfish nativo, más rápido, o de otro motor UCI. Si falta, se usa el Stockfish WebAssembly incluido |
 | `ENGINE_THREADS`, `ENGINE_HASH_MB` | Recursos del motor. Por defecto, todos los núcleos (máximo 16) y 256 MB |
 | `REPERTORIO_DIR` | Carpeta de los informes. Por defecto, `.gambit-agent-mcp/repertorio` en tu carpeta de usuario; `repertorio/` si se arranca con `tool.sh` o `start.sh` |
 | `PARTIDAS_DIR` | Carpeta de las partidas. Por defecto, `.gambit-agent-mcp/partidas` en tu carpeta de usuario |
 
 **Motor más rápido.** En Linux, `sh native.sh` compila Stockfish para tu máquina y el servidor lo usa solo: de 2,1 a 2,8 veces más posiciones por segundo en nuestras pruebas. En Windows o Mac, descarga Stockfish e indica su ruta en `STOCKFISH_PATH`.
+
+**Otros motores UCI.** `STOCKFISH_PATH` admite también otros motores; hemos probado Berserk 20261210 y Ethereal 14.40. Los análisis y las partidas guardadas llevan el nombre del motor que trabajó. El nivel de juego solo funciona si el motor tiene la opción `UCI_Elo`, y esos dos no la tienen: si pides 1800, el servidor te avisa en vez de jugar a plena fuerza sin decirlo. Para jugar con nivel, quita `STOCKFISH_PATH` y usa el Stockfish incluido.
 
 **Privacidad.** El motor, los informes y las partidas se quedan en tu equipo. El servidor solo se conecta a `lichess.org`, `explorer.lichess.org` y `api.chess.com`, para enviar la posición, el jugador o la cuenta que consultas. Tu asistente de IA sí recibe los resultados.
 
@@ -197,7 +199,7 @@ En `.claude/skills/` hay tres guías que Claude Code carga al abrirse en esta ca
 
 - Cero partidas en estas bases no demuestra que una jugada sea nueva: pueden faltar partidas recientes, por correspondencia o privadas.
 - El motor dice qué jugada es mejor, no por qué. Las explicaciones las escribe la IA y conviene que las revise un jugador fuerte.
-- El WDL de Stockfish estima partidas entre motores, no entre personas.
+- El WDL del motor estima partidas entre motores, no entre personas.
 - Lichess admite una consulta a la vez y puede limitar el uso.
 - Revisa las condiciones de Chess.com antes de usar sus datos con IA o con fines comerciales.
 

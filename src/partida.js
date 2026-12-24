@@ -7,8 +7,7 @@ import { readMove, toNotation } from "./notacion.js";
 import { moveFromUci } from "./position.js";
 import { boardPng } from "./tablero.js";
 
-export const ELO_MIN = 1320;
-export const ELO_MAX = 3190;
+export const DEFAULT_ELO = 2000;
 export const GAME_ID = /^[\w-]{1,60}$/;
 
 const DRAW_FROM_MOVE = 20;
@@ -98,6 +97,41 @@ function engineQuery({ chess }) {
   };
 }
 
+const CHANGE_LEVEL =
+  "Para jugar con nivel, usa Stockfish: quita STOCKFISH_PATH y se usará el incluido.";
+const rivalName = (name, elo) => `${name.replace(/["\\]/g, " ")} (${elo ? `${elo} Elo` : "plena fuerza"})`;
+
+/** Elo con el que jugará de verdad este motor. Si se pidió uno que no puede cumplir, es un error y no un detalle. */
+function chooseLevel({ name, elo: range }, asked) {
+  if (asked === "maximo") return {};
+  if (!range) {
+    if (asked === undefined) return { aviso: `${name} no permite ajustar el nivel: juega a plena fuerza. ${CHANGE_LEVEL}` };
+    throw new Error(`${name} no permite ajustar el nivel, así que no puede jugar a ${asked} Elo. Usa elo «maximo» para jugar a plena fuerza. ${CHANGE_LEVEL}`);
+  }
+  if (asked === undefined) return { elo: Math.min(Math.max(DEFAULT_ELO, range.min), range.max) };
+  if (asked < range.min || asked > range.max) {
+    throw new Error(`${name} admite un nivel de ${range.min} a ${range.max} Elo, o «maximo»; ${asked} queda fuera.`);
+  }
+  return { elo: asked };
+}
+
+/** La partida puede retomarse con otro motor: el PGN debe decir cuál juega y no perder el nivel sin avisar. */
+async function checkEngine(engine, game) {
+  const { name, elo: range } = await engine.info();
+  if (game.elo && !(range && game.elo >= range.min && game.elo <= range.max)) {
+    throw new Error(
+      `Esta partida se juega a ${game.elo} Elo y ${name} no puede jugar a ese nivel. La partida no ha cambiado. ` +
+        `${CHANGE_LEVEL} También puedes seguir a plena fuerza con partida_nueva, el FEN actual y elo «maximo».`,
+    );
+  }
+  const side = game.player === "w" ? "Black" : "White";
+  const before = game.chess.getHeaders()[side];
+  const now = rivalName(name, game.elo);
+  if (before === now) return {};
+  game.chess.setHeader(side, now);
+  return { aviso: `Cambió el motor de esta partida: antes ${before}, ahora ${now}.` };
+}
+
 async function engineReply(engine, game) {
   const uci = await engine.play({ ...engineQuery(game), elo: game.elo, seconds: game.seconds });
   const move = moveFromUci(game.chess, uci);
@@ -128,6 +162,7 @@ const summary = (game) => ({
   resultado: game.result,
   motivo: game.reason,
   tu_color: COLORS[game.player],
+  motor: game.chess.getHeaders()[game.player === "w" ? "Black" : "White"],
   nivel: game.elo ?? "maximo",
   modalidad: game.blind ? "ciega" : "tablero",
 });
@@ -159,7 +194,9 @@ export async function newGame(engine, a) {
   const chess = a.fen ? new Chess(a.fen) : new Chess();
   if (chess.isGameOver()) throw new Error("La partida ya terminó en esa posición.");
   const now = new Date().toISOString().slice(0, 10);
-  const rival = `Stockfish 19 (${a.elo === "maximo" ? "plena fuerza" : `${a.elo} Elo`})`;
+  const info = await engine.info();
+  const { elo = null, aviso } = chooseLevel(info, a.elo);
+  const rival = rivalName(info.name, elo);
   // El PGN no admite comillas ni barras inversas sin escapar.
   const player = a.jugador.replace(/["\\\r\n]/g, " ").trim() || "Jugador";
   const headers = {
@@ -171,7 +208,7 @@ export async function newGame(engine, a) {
     Black: a.color === "blancas" ? rival : player,
     Result: "*",
     Jugador: a.color,
-    Nivel: String(a.elo),
+    Nivel: String(elo ?? "maximo"),
     Segundos: String(a.segundos),
     Modalidad: a.modalidad,
     Notacion: a.notacion,
@@ -181,7 +218,7 @@ export async function newGame(engine, a) {
   const game = { ...parse(id, chess.pgn()), text: null };
   const reply = game.chess.turn() === game.player ? null : await engineReply(engine, game);
   await save(game);
-  return describe(game, a.imagen, { respuesta_motor: reply });
+  return describe(game, a.imagen, { ...(aviso && { aviso }), respuesta_motor: reply });
 }
 
 export async function playMove(engine, { id, jugada, imagen }) {
@@ -191,10 +228,11 @@ export async function playMove(engine, { id, jugada, imagen }) {
   if (game.chess.turn() !== game.player) throw new Error("No es tu turno. Usa partida_gestionar con «continuar».");
   const move = game.chess.move(readMove(game.chess, jugada, game.notation));
   checkEnd(game);
+  const change = game.result === "*" ? await checkEngine(engine, game) : {};
   const reply = game.result === "*" ? await engineReply(engine, game) : null;
   // Se guardan las dos jugadas juntas: si el motor falla, basta con repetir la llamada.
   await save(game);
-  return describe(game, imagen, { tu_jugada: toNotation(move.san, game.notation), respuesta_motor: reply });
+  return describe(game, imagen, { ...change, tu_jugada: toNotation(move.san, game.notation), respuesta_motor: reply });
 }
 
 export async function viewGame({ id, imagen }) {
@@ -240,6 +278,7 @@ export async function manageGame(engine, { id, accion, imagen }) {
   else if (accion === "abandonar") finish(game, player === "w" ? "0-1" : "1-0", "abandono");
   else if (accion === "continuar") {
     if (chess.turn() === player) throw new Error("Es tu turno.");
+    Object.assign(extra, await checkEngine(engine, game));
     extra.respuesta_motor = await engineReply(engine, game);
   } else {
     const number = Number(chess.fen().split(" ")[5]);

@@ -28,8 +28,8 @@ process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1";
 const partidas = (process.env.PARTIDAS_DIR = mkdtempSync(join(tmpdir(), "partidas-")));
 const { callTool, engine } = await import("../src/tools.js");
 const { readMove } = await import("../src/notacion.js");
-const { ELO_MAX, ELO_MIN } = await import("../src/partida.js");
-const { lastCompleteDepth, parseInfo } = await import("../src/engine.js");
+const { newGame, playMove, viewGame } = await import("../src/partida.js");
+const { Engine, lastCompleteDepth, parseInfo } = await import("../src/engine.js");
 
 const db = (n) => [200, { white: n, draws: 0, black: 0, moves: [], topGames: [] }];
 beforeEach(() => (handler = () => [500, {}]));
@@ -300,6 +300,46 @@ test("partida: el motor acepta tablas si no está mejor", async () => {
   assert.match((await draw("3qk3/8/8/8/8/8/8/4K3 w - - 0 40")).tablas, /mejor/);
 });
 
+const fakeEngine = (...args) => new Engine([process.execPath, ["test/motor-falso.js", ...args]]);
+const LEVEL = ["UCI_LimitStrength type check default false", "UCI_Elo type spin default 1500 min 1000 max 2500"];
+const base_game = { color: "negras", modalidad: "ciega", notacion: "es", segundos: 0.1, jugador: "Ana" };
+
+test("partida con otro motor: nombre real y nivel solo si lo permite", async (t) => {
+  const plain = fakeEngine("Otro Motor 1.0");
+  const leveled = fakeEngine("Motor Graduable 2", ...LEVEL);
+  t.after(() => [plain, leveled].forEach((e) => e.close()));
+
+  await assert.rejects(newGame(plain, { ...base_game, elo: 1800 }), /Otro Motor 1.0 no permite ajustar el nivel.*1800/);
+  const auto = await newGame(plain, base_game); // sin pedir nivel: juega, pero avisa
+  assert.match(auto.aviso, /plena fuerza/);
+  assert.equal(auto.nivel, "maximo");
+  const { pgn } = await viewGame({ id: auto.id });
+  assert.match(pgn, /\[White "Otro Motor 1.0 \(plena fuerza\)"\]/);
+  assert.doesNotMatch(pgn, /Stockfish/);
+  assert.equal((await newGame(plain, { ...base_game, elo: "maximo" })).aviso, undefined);
+
+  const g = await newGame(leveled, { ...base_game, elo: 1800 });
+  assert.deepEqual([g.nivel, g.motor, g.aviso], [1800, "Motor Graduable 2 (1800 Elo)", undefined]);
+  await assert.rejects(newGame(leveled, { ...base_game, elo: 2600 }), /1000 a 2500/);
+
+  // Al retomarla con otro motor, no se pierde el nivel en silencio.
+  await assert.rejects(playMove(plain, { id: g.id, jugada: "e5" }), /1800 Elo y Otro Motor/);
+  assert.equal((await viewGame({ id: g.id })).fen, g.fen);
+  const other = await playMove(leveled, { id: auto.id, jugada: "e5" });
+  assert.match(other.aviso, /antes Otro Motor 1.0.*ahora Motor Graduable 2/);
+  assert.equal((await playMove(leveled, { id: auto.id, jugada: "d5" })).aviso, undefined);
+});
+
+test("analiza con un motor sin WDL ni multipv", async (t) => {
+  const e = fakeEngine("Otro Motor 1.0");
+  t.after(() => e.close());
+  const fen = new Chess().fen();
+  const r = await e.analyze({ fen, startFen: fen, moves: [], multipv: 3, seconds: 0.1 });
+  assert.equal(r.motor, "Otro Motor 1.0");
+  assert.equal(r.lineas[0].ganar_tablas_perder_blancas, null);
+  assert.equal(r.lineas[0].evaluacion.peones, 0.12);
+});
+
 test("partida: no pisa los cambios de otra sesión", async () => {
   const g = await callTool("partida_nueva", { segundos: 1 });
   const slow = play(g.id, "e4");
@@ -315,7 +355,7 @@ test("el rango de Elo es el del motor y el análisis vuelve a plena fuerza", asy
   for await (const l of createInterface({ input: p.stdout })) {
     const m = l.match(/name UCI_Elo .*min (\d+) max (\d+)/);
     if (m) {
-      assert.deepEqual(m.slice(1).map(Number), [ELO_MIN, ELO_MAX]);
+      assert.deepEqual(m.slice(1).map(Number), [1320, 3190]);
       break;
     }
     assert.notEqual(l, "uciok", "El motor no ofrece UCI_Elo");

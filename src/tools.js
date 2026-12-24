@@ -4,7 +4,7 @@ import { directorMethod } from "./director.js";
 import { Engine } from "./engine.js";
 import { REPORT_ID, REPORT_TYPES, saveReport, viewReports } from "./informes.js";
 import { cloudEval, explorer, searchFide } from "./lichess.js";
-import { ELO_MAX, ELO_MIN, GAME_ID, manageGame, newGame, playMove, viewGame } from "./partida.js";
+import { DEFAULT_ELO, GAME_ID, manageGame, newGame, playMove, viewGame } from "./partida.js";
 import { buildPosition, lineToSan } from "./position.js";
 import { prepareRival } from "./rival.js";
 import { boardPng } from "./tablero.js";
@@ -59,7 +59,7 @@ export const tools = {
 
   analizar_motor: {
     description:
-      "Analiza con Stockfish 19. Evaluación siempre desde el punto de vista de las blancas. " +
+      "Analiza con el motor configurado, por defecto Stockfish 19; `motor` dice cuál fue. Evaluación siempre desde el punto de vista de las blancas. " +
       "Con `candidatas` compara solo esas jugadas. Para conclusiones serias usa 60 s o más.",
     schema: {
       ...position,
@@ -281,16 +281,19 @@ export const tools = {
 
   partida_nueva: {
     description:
-      "Empieza una partida del usuario contra Stockfish y la guarda en un archivo PGN que se puede retomar días después. " +
+      "Empieza una partida del usuario contra el motor (Stockfish, salvo que se haya configurado otro) y la guarda en un archivo PGN que se puede retomar días después. " +
       "Si le toca al motor, juega primero. Devuelve el id que piden las demás herramientas partida_*. " +
       "A la ciega, no muestres el tablero, el FEN ni la lista de piezas salvo que el usuario lo pida.",
     annotations: WRITES,
     schema: {
       color: z.enum(["blancas", "negras"]).default("blancas").describe("Color del usuario"),
       elo: z
-        .union([z.number().int().min(ELO_MIN).max(ELO_MAX), z.literal("maximo")])
-        .default(2000)
-        .describe(`Fuerza aproximada del motor, de ${ELO_MIN} a ${ELO_MAX}, o «maximo» sin límite`),
+        .union([z.number().int().min(1).max(5000), z.literal("maximo")])
+        .optional()
+        .describe(
+          `Fuerza aproximada, o «maximo» sin límite. Stockfish admite de 1320 a 3190; por defecto, ${DEFAULT_ELO}. ` +
+            "Algunos motores no permiten ajustarla: indícala solo si el usuario la pidió y transmítele el error o el aviso",
+        ),
       modalidad: z.enum(["tablero", "ciega"]).default("tablero"),
       notacion: z.enum(["es", "en"]).default("es").describe("es: Cf3, Rg1 es rey. en: Nf3, Rg1 es torre"),
       segundos: z.number().min(0.1).max(120).default(3).describe("Lo que piensa el motor en cada jugada"),

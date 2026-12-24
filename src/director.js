@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 const method = () => readFile(new URL("./director.md", import.meta.url), "utf8");
 
 /** Lo que recibe el cliente al conectarse. Debe ser corto: algunos lo recortan. */
-export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, preparación de rivales y partidas contra Stockfish.
+export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, preparación de rivales y partidas contra el motor.
 
 Qué usar:
 - Un dato suelto: una herramienta y respuesta breve.

@@ -17,20 +17,31 @@ function engineCommand() {
   return [process.execPath, [require.resolve("stockfish/bin/stockfish-19.js")]];
 }
 
+/** El orden de los campos cambia entre motores, y algunos omiten `multipv` si dan una sola línea. */
 export function parseInfo(line) {
-  const m = line.match(/^info depth (\d+) .*?multipv (\d+) score (cp|mate) (-?\d+)( lowerbound| upperbound)?/);
+  if (!line.startsWith("info ")) return null;
+  const depth = line.match(/ depth (\d+)/);
+  const score = line.match(/ score (cp|mate) (-?\d+)/);
   const pv = line.match(/ pv (.+)$/);
-  if (!m || !pv || m[5]) return null;
+  if (!depth || !score || !pv || / (lower|upper)bound/.test(line)) return null;
   const wdl = line.match(/ wdl (\d+) (\d+) (\d+)/);
   return {
-    depth: +m[1],
-    multipv: +m[2],
-    type: m[3],
-    value: +m[4],
+    depth: +depth[1],
+    multipv: +(line.match(/ multipv (\d+)/)?.[1] ?? 1),
+    type: score[1],
+    value: +score[2],
     wdl: wdl ? wdl.slice(1).map(Number) : null,
     nodes: +(line.match(/ nodes (\d+)/)?.[1] ?? 0),
     pv: pv[1].trim().split(/\s+/),
   };
+}
+
+/** «option name UCI_Elo type spin default 1320 min 1320 max 3190» */
+export function parseOption(line) {
+  const m = line.match(/^option name (.+?) type (\w+)(.*)$/);
+  if (!m) return null;
+  const number = (key) => Number(m[3].match(new RegExp(` ${key} (-?\\d+)`))?.[1] ?? NaN);
+  return { name: m[1], type: m[2], min: number("min"), max: number("max") };
 }
 
 /** Última profundidad con todas las líneas: mezclar profundidades puede repetir jugadas. */
@@ -49,13 +60,39 @@ export function lastCompleteDepth(infos, expected) {
 export class Engine {
   #proc = null;
   #name = null;
+  #options = new Map();
   #listener = null;
   #queue = Promise.resolve();
+  #command;
   threads = Number(process.env.ENGINE_THREADS) || Math.min(availableParallelism(), 16);
   hash = Number(process.env.ENGINE_HASH_MB) || 256;
 
+  /** `command` ([programa, argumentos]) sustituye al motor configurado; lo usan las pruebas. */
+  constructor(command = null) {
+    this.#command = command;
+  }
+
   #send(cmd) {
     this.#proc.stdin.write(cmd + "\n");
+  }
+
+  /** Orden para fijar una opción, o nada si este motor no la tiene. Los nombres no distinguen mayúsculas. */
+  #set(name, value) {
+    const option = this.#options.get(name.toLowerCase());
+    return option ? [`setoption name ${option.name} value ${value}`] : [];
+  }
+
+  /** Nombre del motor y rango de Elo que admite; `elo` es null si no permite ajustar el nivel. */
+  info() {
+    return this.#enqueue(async () => {
+      await this.#start();
+      const elo = this.#options.get("uci_elo");
+      return {
+        // El nativo y el WebAssembly son el mismo motor: una partida puede pasar de uno a otro.
+        name: (this.#name ?? "Motor UCI").replace(/ WASM.*$/, ""),
+        elo: elo && elo.min <= elo.max ? { min: elo.min, max: elo.max } : null,
+      };
+    });
   }
 
   /** Envía órdenes y lee líneas hasta que `done` devuelva true. */
@@ -77,9 +114,11 @@ export class Engine {
 
   async #start() {
     if (this.#proc) return;
-    const [cmd, args] = engineCommand();
+    const [cmd, args] = this.#command ?? engineCommand();
     const proc = spawn(cmd, args, { stdio: ["pipe", "pipe", "ignore"] });
     this.#proc = proc;
+    this.#name = null;
+    this.#options.clear();
     const lost = (why) => {
       if (this.#proc !== proc) return;
       this.#proc = null;
@@ -90,14 +129,16 @@ export class Engine {
     proc.stdin.on("error", () => {});
     createInterface({ input: proc.stdout }).on("line", (l) => this.#proc === proc && this.#listener?.line(l));
     await this.#talk(["uci"], (l) => {
-      if (l.startsWith("id name ")) this.#name = l.slice(8);
+      if (l.startsWith("id name ")) this.#name = l.slice(8).trim();
+      const option = parseOption(l);
+      if (option) this.#options.set(option.name.toLowerCase(), option);
       return l === "uciok";
     }, 30000);
     await this.#talk(
       [
-        `setoption name Threads value ${this.threads}`,
-        `setoption name Hash value ${this.hash}`,
-        "setoption name UCI_ShowWDL value true",
+        ...this.#set("Threads", this.threads),
+        ...this.#set("Hash", this.hash),
+        ...this.#set("UCI_ShowWDL", true),
         "isready",
       ],
       (l) => l === "readyok",
@@ -127,9 +168,9 @@ export class Engine {
     await this.#talk(
       [
         "ucinewgame",
-        "setoption name MultiPV value 1",
-        `setoption name UCI_LimitStrength value ${Boolean(elo)}`,
-        ...(elo ? [`setoption name UCI_Elo value ${elo}`] : []),
+        ...this.#set("MultiPV", 1),
+        ...this.#set("UCI_LimitStrength", Boolean(elo)),
+        ...(elo ? this.#set("UCI_Elo", elo) : []),
         `position fen ${startFen}${moves.length ? " moves " + moves.join(" ") : ""}`,
         `go movetime ${Math.round(seconds * 1000)}`,
       ],
@@ -153,8 +194,8 @@ export class Engine {
     await this.#talk(
       [
         "ucinewgame",
-        "setoption name UCI_LimitStrength value false",
-        `setoption name MultiPV value ${multipv}`,
+        ...this.#set("UCI_LimitStrength", false),
+        ...this.#set("MultiPV", multipv),
         `position fen ${startFen}${moves.length ? " moves " + moves.join(" ") : ""}`,
         go.join(" "),
       ],
