@@ -45,8 +45,8 @@ Una jugada rara no es una novedad: si tiene una sola partida, no uses esa palabr
 ## 3. Reglas
 
 - No escribas jugadas, evaluaciones, partidas ni porcentajes que no haya devuelto una herramienta en esta conversación. Toda táctica que menciones debe estar en una variante del motor o comprobada con `posicion` y `analizar_motor`.
-- Evaluación y WDL van siempre desde las blancas. El WDL de Stockfish se calcula a partir de su evaluación y del material: estima partidas entre motores, no entre personas. No lo presentes como una prueba independiente ni como probabilidad de que gane el cliente; para eso está la fase 6.
-- El motor dice qué jugada es mejor, no por qué. La explicación es interpretación tuya y se marca como tal.
+- Evaluación y WDL van siempre desde las blancas. El WDL lo calcula el motor (Stockfish, a partir de su evaluación y del material): estima partidas entre motores, no entre personas. No lo presentes como una prueba independiente ni como probabilidad de que gane el cliente; para eso está la fase 6.
+- El motor dice qué jugada es mejor, no por qué. La explicación es interpretación tuya y se marca como tal. Nómbralo como venga en `motor`: puede no ser Stockfish. Si no da WDL, dilo y no lo tomes de otra fuente.
 - Si una consulta falla, dilo. Un fallo no equivale a cero partidas. Todas las bases de partidas necesitan `LICHESS_TOKEN`. Ante un aviso de límite, espera un minuto; no cambies de base para esquivarlo.
 - Pasa las jugadas a las herramientas en notación inglesa o UCI. En el informe usa la del idioma del usuario, sin mezclarlas.
 - Si no hay nada que mejore lo conocido, dilo. Un «sigue con tu línea» bien probado también vale.

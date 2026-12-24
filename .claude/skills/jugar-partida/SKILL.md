@@ -1,6 +1,6 @@
 ---
 name: jugar-partida
-description: Juega una partida del usuario contra Stockfish, jugada a jugada, con tablero o a la ciega, y permite retomarla días después. Úsala cuando quiera jugar, envíe una jugada de una partida en curso o pida retomarla, deshacer, abandonar o analizarla al terminar.
+description: Juega una partida del usuario contra el motor (Stockfish u otro configurado), jugada a jugada, con tablero o a la ciega, y permite retomarla días después. Úsala cuando quiera jugar, envíe una jugada de una partida en curso o pida retomarla, deshacer, abandonar o analizarla al terminar.
 ---
 
 # Jugar una partida contra el motor
@@ -16,7 +16,7 @@ El motor incluido basta; no hace falta `native.sh`.
 
 ## Empezar
 
-1. Acuerda color, nivel (1320 a 3190 o `maximo`) y modalidad. Si le da igual: blancas, 2000 y tablero.
+1. Acuerda color, nivel (1320 a 3190 o `maximo`) y modalidad. Si le da igual: blancas, 2000 y tablero; en ese caso no envíes `elo`. Con un motor distinto de Stockfish, el nivel puede no estar disponible: transmite el error o el `aviso` y deja que elija, sin pasar a `maximo` por tu cuenta.
 2. Si envía una foto de una posición, léela, dibújala con `tablero` y pide que confirme piezas, turno y enroques antes de crear la partida con `fen`.
 3. Si ya hay una partida en curso, búscala con `partida_ver` sin `id` en vez de empezar otra.
 

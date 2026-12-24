@@ -39,7 +39,7 @@ Valida una secuencia de jugadas.
 
 ### `analizar_motor`
 
-Analiza una posición con Stockfish 19.
+Analiza una posición con Stockfish 19 o con el motor UCI que indique `STOCKFISH_PATH`.
 
 - **Devuelve:** varias líneas con evaluación, profundidad, variante y reparto estimado de victoria, tablas y derrota por mil. Todo desde el punto de vista de las blancas.
 - **Necesita:** una posición no terminada.
@@ -51,7 +51,7 @@ Analiza una posición con Stockfish 19.
 | `lineas` | 1 a 10 | 3 |
 | `candidatas` | hasta 10 jugadas; analiza solo esas | todas |
 
-El servidor elige el motor en este orden: el binario de `STOCKFISH_PATH`, el que compila `native.sh` y la versión WebAssembly. Usa todos los núcleos, hasta 16, y 256 MB de hash; `ENGINE_THREADS` y `ENGINE_HASH_MB` lo cambian. El campo `motor` de la respuesta dice cuál trabajó.
+El servidor elige el motor en este orden: el binario de `STOCKFISH_PATH`, el que compila `native.sh` y la versión WebAssembly. Usa todos los núcleos, hasta 16, y 256 MB de hash; `ENGINE_THREADS` y `ENGINE_HASH_MB` lo cambian. El campo `motor` de la respuesta dice cuál trabajó. Un motor que no calcule WDL deja ese dato vacío (`null`).
 
 Tiempos medidos en la nube con 4 hilos, en una posición de la Najdorf y con una sola línea:
 
@@ -162,7 +162,7 @@ Opciones de `partida_nueva`:
 | Parámetro | Valores | Por defecto |
 |---|---|---|
 | `color` | `blancas`, `negras` | `blancas` |
-| `elo` | 1320 a 3190, o `maximo` | 2000 |
+| `elo` | 1320 a 3190 con Stockfish, o `maximo` | 2000 |
 | `modalidad` | `tablero`, `ciega` | `tablero` |
 | `notacion` | `es` (`Cf3`), `en` (`Nf3`) | `es` |
 | `segundos` | 0,1 a 120 por jugada del motor | 3 |
@@ -170,6 +170,8 @@ Opciones de `partida_nueva`:
 | `fen` | posición inicial distinta de la normal | posición inicial |
 
 - **Nivel:** es el ajuste `UCI_Elo` de Stockfish. Sus autores lo calibraron a 120 segundos más 1 por jugada, frente a la lista de motores CCRL, así que no equivale exactamente al Elo de una persona.
+- **Otros motores:** el nivel funciona, dentro del rango de cada uno, si tienen la opción `UCI_Elo`. Si no la tienen, pedir un nivel da un error que explica las opciones; sin pedirlo, juegan a plena fuerza con un `aviso`. Berserk 20261210 y Ethereal 14.40 no la tienen.
+- **Nombre del motor:** el PGN y el campo `motor` llevan el del que juega. Si retomas la partida con otro motor, el PGN se actualiza y un `aviso` lo dice; si el nuevo no puede jugar al nivel de la partida, no se juega nada.
 - **Jugadas:** admite `Cf3`, `exd5`, `0-0`, `e8=D` y `g1f3`, y tolera la mayúscula inicial del teclado del teléfono (`E4`). En español, `R` es siempre el rey. Una jugada ilegal o ambigua da un error y no cambia la partida.
 - **Final:** detecta mate, ahogado, material insuficiente, triple repetición y 50 jugadas, y termina la partida sin que haya que reclamar.
 - **Tablas:** el motor las acepta desde la jugada 20 si no se cree mejor por más de 0,3 peones.
@@ -277,9 +279,10 @@ Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millo
 | Una investigación completa con el método del director | Cómo muestra cada cliente las instrucciones y el prompt del servidor |
 | Filtros de fecha, nivel y ritmo | Análisis de más de 240 segundos |
 | Comparación de candidatas y cambio de hilos y memoria | Preparación de rivales, Chess.com y partidas en Windows, fuera de las pruebas automáticas |
-| Veintiséis pruebas automáticas, con motor real y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
+| Veintiocho pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
 | Stockfish nativo en la nube, hasta profundidad 41 | Compilación nativa en otras máquinas |
 | Stockfish nativo en Windows mediante `STOCKFISH_PATH` | |
+| Berserk 20261210 y Ethereal 14.40 en Linux: análisis, nombre y aviso de nivel | Un motor real distinto de Stockfish que sí tenga `UCI_Elo` |
 | Preparación real contra una cuenta de Lichess y lectura de una cuenta de Chess.com | |
 | Guardar y actualizar hallazgos en `repertorio/` | Una partida completa entre una persona y el motor |
 | Partidas: guardar, retomar, deshacer, tablas y mate, con el motor real | Cómo muestra la imagen cada cliente MCP |
