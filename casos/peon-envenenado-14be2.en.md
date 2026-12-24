@@ -47,7 +47,8 @@ The last four add up to 59 of 245 games, 24%. 14...Qa5 (4 games) and 14...Bd7 (1
 
 White avoids the queen trade. Here comes another trap: the most natural developing move loses.
 
-- **15...Be7? 16.Bxf6! Bxf6 17.Ne4 Qe7 18.Nxf6+ Qxf6 19.Qe4** (+2.10). The queen hits c6, with check and the a8 rook behind it, and also e5.
+- **15...Be7? 16.Bxf6! Bxf6 17.Ne4 Qe7 18.Nxf6+ Qxf6 19.Qe4** (+2.10). The best defence is 19...Bd7.
+  - If Black castles, **19...O-O 20.Rf1!** wins: 20...Qd8 21.Rxf8+ Kxf8 22.Qxh7 (+4.87). It is the only move: grabbing on c6 loses, 20.Qxc6?? Qf2+ 21.Kd1 Bd7, and the second best, 20.Bd3, only equalises.
 - **15...Nd5? 16.Qf3** (+1.87), with Ne4 to follow.
 - **15...Qc5** and **15...Qd4** hold the balance (0.00).
 
@@ -83,5 +84,7 @@ The 14...Be7 evaluation is from its dedicated run; the shallower seven-way compa
 ```sh
 sh tool.sh analizar_motor '{"fen":"r1b1kb1r/6pp/p1p1pn2/4p1B1/8/q1N5/P1PQB1PP/1R2K2R b Kkq - 1 14","segundos":75,"candidatas":["Qd6","Be7","Nd5","Qc5","Bb4","Bc5","h5"]}'
 ```
+
+The 19...O-O defence was added the same day, prompted by a reader's question, with two more 25-second runs (depths 24 and 26).
 
 Numbers may vary slightly between runs. Evaluations and variations come from the engine and game counts from the databases. An AI wrote the explanations from that data.

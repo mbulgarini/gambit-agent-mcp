@@ -47,7 +47,8 @@ Las cuatro últimas suman 59 de 245 partidas, un 24 %. No se evaluaron 14...Da5 
 
 Las blancas evitan el cambio de damas. Aquí hay otra trampa: el desarrollo más natural pierde.
 
-- **15...Ae7? 16.Axf6! Axf6 17.Ce4 De7 18.Cxf6+ Dxf6 19.De4** (+2,10). La dama ataca c6, con jaque y la torre de a8 detrás, y también e5.
+- **15...Ae7? 16.Axf6! Axf6 17.Ce4 De7 18.Cxf6+ Dxf6 19.De4** (+2,10). La mejor defensa es 19...Ad7.
+  - Si las negras enrocan, **19...O-O 20.Tf1!** gana: 20...Dd8 21.Txf8+ Rxf8 22.Dxh7 (+4,87). Es la única jugada: capturar en c6 pierde, 20.Dxc6?? Df2+ 21.Rd1 Ad7, y la segunda mejor, 20.Ad3, solo iguala.
 - **15...Cd5? 16.Df3** (+1,87), con Ce4 a continuación.
 - **15...Dc5** y **15...Dd4** mantienen la igualdad (0,00).
 
@@ -83,5 +84,7 @@ La evaluación de 14...Ae7 es la del análisis dedicado; en la comparación de s
 ```sh
 sh tool.sh analizar_motor '{"fen":"r1b1kb1r/6pp/p1p1pn2/4p1B1/8/q1N5/P1PQB1PP/1R2K2R b Kkq - 1 14","segundos":75,"candidatas":["Qd6","Be7","Nd5","Qc5","Bb4","Bc5","h5"]}'
 ```
+
+La defensa 19...O-O se añadió el mismo día, a partir de la pregunta de un lector, con dos análisis más de 25 s (profundidades 24 y 26).
 
 Los números pueden variar un poco entre ejecuciones. Las evaluaciones y las variantes son del motor y los recuentos, de las bases. Las explicaciones las redactó una IA a partir de esos datos.
