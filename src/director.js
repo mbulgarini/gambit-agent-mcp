@@ -3,13 +3,14 @@ import { readFile } from "node:fs/promises";
 const method = () => readFile(new URL("./director.md", import.meta.url), "utf8");
 
 /** Lo que recibe el cliente al conectarse. Debe ser corto: algunos lo recortan. */
-export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, preparación de rivales y partidas contra el motor.
+export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, preparación de rivales, partidas contra el motor y tests de evaluación.
 
 Qué usar:
 - Un dato suelto: una herramienta y respuesta breve.
 - Investigar una línea, un FEN o buscar novedades: llama primero a director_metodo y sigue sus fases. Orden: posicion, informe_ver, explorar_partidas, evaluacion_nube, analizar_motor con candidatas, buscar_novedad, informe_guardar.
 - Un rival: buscar_jugador, preparar_rival y después investiga la línea que vayas a recomendar.
 - Jugar: partida_nueva y partida_jugar, sin evaluaciones ni consejos salvo que los pidan.
+- Tests «¿Quién está mejor?» con sus partidas: pregunta la dificultad (facil, media o dificil), test_generar, y luego test_siguiente y test_responder de uno en uno hasta el décimo o hasta que quiera salir.
 
 Reglas:
 - No des jugadas, evaluaciones ni estadísticas de memoria: solo lo que devuelvan las herramientas.

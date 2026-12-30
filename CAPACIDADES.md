@@ -1,8 +1,8 @@
 # Capacidades del servidor de ajedrez
 
-Guía de `gambit-agent-mcp`, versión 0.1.0, revisada el 24 de diciembre de 2026.
+Guía de `gambit-agent-mcp`, versión 0.1.0, revisada el 30 de diciembre de 2026.
 
-El servidor ofrece a Claude quince herramientas para investigar aperturas, guardar informes, preparar partidas y jugar contra el motor. El método incorporado y las skills `investigar-apertura`, `preparar-rival` y `jugar-partida` indican en qué orden usarlas y cómo informar de los resultados. Los hallazgos se guardan en `repertorio/` y las partidas, en archivos PGN. Puede usarse en la nube, en un proyecto de Claude, o instalado en el equipo del usuario.
+El servidor ofrece a Claude diecinueve herramientas para investigar aperturas, guardar informes, preparar partidas, jugar contra el motor y entrenar la evaluación de posiciones. El método incorporado y las skills `investigar-apertura`, `preparar-rival`, `jugar-partida` y `entrenar-evaluacion` indican en qué orden usarlas y cómo informar de los resultados. Los hallazgos se guardan en `repertorio/` y las partidas, en archivos PGN. Puede usarse en la nube, en un proyecto de Claude, o instalado en el equipo del usuario.
 
 ## Qué conecta
 
@@ -178,6 +178,30 @@ Opciones de `partida_nueva`:
 - **A la ciega:** no devuelve la imagen salvo que se pida con `imagen: true`.
 - **Guardado:** un PGN por partida, con el nivel y la modalidad en sus cabeceras. En los hilos de un proyecto de Claude va a `/mnt/project-files/partidas`; en otros equipos, a `.gambit-agent-mcp/partidas` en la carpeta del usuario. `PARTIDAS_DIR` lo cambia. La jugada y la respuesta se guardan juntas: si el motor falla, basta con repetirla.
 
+### Tests «¿Quién está mejor?»
+
+| Herramienta | Qué hace |
+|---|---|
+| `test_generar` | Crea un set de 10 posiciones de las partidas del usuario y lo guarda |
+| `test_siguiente` | Da el primer test sin contestar, con el tablero y sin la respuesta |
+| `test_responder` | Guarda la respuesta y devuelve la solución, la línea del motor y el enlace a la partida |
+| `test_ver` | Sin `id`, lista los sets; con `id`, da el resultado y los fallos |
+
+Opciones de `test_generar`: `cuenta_lichess` (si falta, la del token conectado), `dificultad` (obligatoria) y `ritmos`.
+
+| Dificultad | Ventaja, en peones | Material de quien está mejor |
+|---|---|---|
+| `facil` | 2 a 8 | Al menos un punto más |
+| `media` | 1,2 a 3 | Igual, o un punto de diferencia |
+| `dificil` | 0,7 a 2,5 | Igual o menos |
+
+- **De dónde salen:** de las 100 partidas más recientes, sin variantes. Usa las evaluaciones que Lichess ya tenga y, si faltan, una criba rápida del motor. Cada elegida se analiza 4 segundos más.
+- **Qué se descarta:** la teoría (antes de la jugada 10), los jaques, las capturas recién hechas, las posiciones que se deciden con un golpe táctico y las que quedan entre 0,35 y 0,7 peones, donde la respuesta sería discutible. Igualado es 0,35 o menos.
+- **Reparto:** cuatro posiciones de una respuesta y tres de cada una de las otras, sin tres iguales seguidas. Un set nuevo no repite posiciones de los anteriores.
+- **Tiempo:** de uno a cuatro minutos. Si no reúne diez, da un error y no guarda nada.
+- **Salir y retomar:** cada respuesta se guarda al momento; `test_siguiente` sigue donde quedó. La primera respuesta es la que cuenta.
+- **Guardado:** un JSON por set, con las soluciones dentro. En los hilos de un proyecto de Claude va a `/mnt/project-files/tests`; en otros equipos, a `.gambit-agent-mcp/tests` en la carpeta del usuario. `TESTS_DIR` lo cambia.
+
 ## Director de investigación
 
 El método está en `src/director.md` y viaja dentro del servidor, también en el paquete npm. Llega al modelo por cuatro vías:
@@ -215,6 +239,10 @@ Identifica al rival, elige ritmos parecidos a los de la partida, reconstruye su 
 
 Acuerda color, nivel y modalidad, pasa cada jugada tal como se escribe y muestra el tablero o solo el texto. Durante la partida no da evaluaciones ni consejos si no se piden. Al terminar, entrega el PGN y ofrece un análisis de errores. Una foto de una posición se lee y se confirma antes de empezar.
 
+## Skill `entrenar-evaluacion`
+
+Pregunta la dificultad y la cuenta, genera el set y sirve los tests de uno en uno, sin pistas, hasta el décimo o hasta que el usuario quiera salir. Después de cada respuesta explica la solución; al final, resume qué tipo de posición falla más.
+
 ## Casos de uso
 
 | Caso | Ejemplo de petición | Condiciones iniciales |
@@ -231,6 +259,7 @@ Acuerda color, nivel y modalidad, pasa cada jugada tal como se escribe y muestra
 | Jugar contra el motor | «Juguemos a la ciega, llevo negras, nivel 1800» | Color, nivel y modalidad |
 | Retomar una partida | «Sigo la partida de ayer: Cf3» | Ninguna |
 | Practicar una posición | «Juguemos desde esta foto» | Foto o FEN, confirmado antes de empezar |
+| Entrenar la evaluación | «Hazme tests difíciles con mis partidas de Lichess» | Cuenta y dificultad |
 | Preparar un informe | «Investiga esta línea para las negras» | Línea, color y objetivo |
 
 Conviene indicar también el color, si se busca ventaja o solidez, y las jugadas que se quieren evitar.
@@ -266,7 +295,7 @@ Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millo
 - **Solo recuerda lo que se guarda.** Los hallazgos quedan en `repertorio/` cuando se suben a GitHub, y las partidas, en su archivo PGN; el resto de análisis y consultas no se conserva.
 - **Las partidas no tienen reloj.** Sirven para jugar sin prisa, no para blitz.
 - **La imagen depende del cliente.** Algunos solo se la muestran al modelo o la dejan dentro del resultado de la herramienta.
-- **No descarga partidas completas:** da enlaces a Lichess o a Chess.com.
+- **No entrega partidas completas:** da enlaces a Lichess o a Chess.com.
 - **La muestra de un rival es parcial.** Las retransmisiones no incluyen todos los torneos y mezclan algunas partidas en línea, sobre todo blitz y bullet. Lichess tampoco enlaza siempre todas las partidas que cuenta.
 - **Chess.com va con retraso.** Actualiza sus datos cada 12 o 24 horas, y puede rechazar consultas (403) si detecta tráfico automático; en ese caso la herramienta da un error, no cero partidas. No tiene un explorador de aperturas público: los maestros y las novedades siguen saliendo de Lichess.
 - **El Elo medio puede faltar.** Lichess cuenta como 1500 a los oponentes sin Elo, así que por línea solo se muestra si `ratings` los excluye.
@@ -279,11 +308,12 @@ Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millo
 | Una investigación completa con el método del director | Cómo muestra cada cliente las instrucciones y el prompt del servidor |
 | Filtros de fecha, nivel y ritmo | Análisis de más de 240 segundos |
 | Comparación de candidatas y cambio de hilos y memoria | Preparación de rivales, Chess.com y partidas en Windows, fuera de las pruebas automáticas |
-| Veintiocho pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
+| Treinta y una pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
 | Stockfish nativo en la nube, hasta profundidad 41 | Compilación nativa en otras máquinas |
 | Stockfish nativo en Windows mediante `STOCKFISH_PATH` | |
 | Berserk 20261210 y Ethereal 14.40 en Linux: análisis, nombre y aviso de nivel | Un motor real distinto de Stockfish que sí tenga `UCI_Elo` |
 | Preparación real contra una cuenta de Lichess y lectura de una cuenta de Chess.com | |
+| Tests: sets de las tres dificultades con cuentas reales de Lichess, a través del explorador | La descarga directa de partidas (`api/games/user`) con un token real, y la cuenta tomada del token |
 | Guardar y actualizar hallazgos en `repertorio/` | Una partida completa entre una persona y el motor |
 | Partidas: guardar, retomar, deshacer, tablas y mate, con el motor real | Cómo muestra la imagen cada cliente MCP |
 | Nivel: a 2600 ganó 4 de 4 partidas rápidas contra sí mismo a 1320 | Equivalencia del nivel con el Elo de una persona |

@@ -3,6 +3,7 @@ import { EnvHttpProxyAgent, fetch } from "undici";
 const dispatcher = new EnvHttpProxyAgent();
 const explorerUrl = () => process.env.LICHESS_EXPLORER_URL ?? "https://explorer.lichess.org";
 const apiUrl = () => process.env.LICHESS_API_URL ?? "https://lichess.org";
+const lichessToken = () => process.env.LICHESS_TOKEN;
 
 export class LichessError extends Error {
   /** Milisegundos que hay que esperar antes de repetir la consulta, si el fallo es por límite de uso. */
@@ -29,15 +30,23 @@ function get(url, read) {
   return job;
 }
 
-async function request(url, read) {
-  if (cache.has(url)) return cache.get(url);
+/** Como `get`, sin guardar la respuesta: las partidas de una cuenta cambian. */
+function getFresh(url, read, options) {
+  const job = queue.then(() => request(url, read, { ...options, keep: false }));
+  queue = job.catch(() => {});
+  return job;
+}
+
+async function request(url, read, { body: sent, keep = true, accept = "application/json" } = {}) {
+  if (keep && cache.has(url)) return cache.get(url);
   const wait = blockedUntil - Date.now();
   if (wait > 0) throw limited(wait);
-  const headers = { "User-Agent": "gambit-agent-mcp/0.1", Accept: "application/json" };
-  if (process.env.LICHESS_TOKEN) headers.Authorization = `Bearer ${process.env.LICHESS_TOKEN}`;
+  const headers = { "User-Agent": "gambit-agent-mcp/0.1", Accept: accept };
+  const token = lichessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
   let res;
   try {
-    res = await fetch(url, { headers, dispatcher, signal: AbortSignal.timeout(read ? INDEX_MS : 20000) });
+    res = await fetch(url, { headers, dispatcher, ...(sent && { method: "POST", body: sent }), signal: AbortSignal.timeout(read ? INDEX_MS : 20000) });
   } catch (e) {
     throw new LichessError(`No se pudo conectar con ${new URL(url).host}: ${e.cause?.message ?? e.message}`);
   }
@@ -63,6 +72,7 @@ async function request(url, read) {
   } else if (!url.startsWith(apiUrl() + "/api/")) {
     throw new LichessError("Lichess respondió 404 en el explorador.");
   }
+  if (!keep) return data;
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
   cache.set(url, data);
   return data;
@@ -160,6 +170,7 @@ export async function playerGames({ fideId, cuenta, color }, { startFen, moves, 
     ...count(d),
     jugadas: (d.moves ?? []).map((m) => ({
       san: m.san,
+      uci: m.uci,
       ...count(m),
       elo_medio_oponentes: m.averageOpponentRating ?? null,
       rendimiento: m.performance ?? null,
@@ -167,4 +178,69 @@ export async function playerGames({ fideId, cuenta, color }, { startFen, moves, 
     enlaces: links([...(d.recentGames ?? []), ...(d.topGames ?? []), ...(d.moves ?? []).map((m) => m.game).filter(Boolean)]),
     meses: (d.history ?? []).filter((h) => h.white + h.draws + h.black).map((h) => h.month),
   };
+}
+
+const PLAYER_QUERIES = 12;
+const PLAYER_MS = 60000;
+
+/** Convierte el NDJSON en una lista JSON, que es lo que espera `request`. */
+async function ndjson(res) {
+  const body = await res.text().catch(() => {
+    throw new LichessError("Se cortó la descarga de las partidas; repite la consulta.");
+  });
+  return res.ok ? `[${body.trim().split("\n").filter(Boolean).join(",")}]` : body;
+}
+
+/** Cuenta a la que pertenece el token conectado. */
+export async function myAccount() {
+  if (!lichessToken()) throw new LichessError("Falta la cuenta: pregunta al usuario su nombre de usuario de Lichess y pásalo en cuenta_lichess.");
+  const account = await getFresh(`${apiUrl()}/api/account`);
+  if (!account?.username) throw new LichessError("Lichess no dijo de quién es el token. Pasa cuenta_lichess.");
+  return account.username;
+}
+
+/** Ids de partidas recientes, sacados del explorador: baja por las jugadas más usadas hasta reunir `max`. */
+async function recentIds(cuenta, { max, ritmos }) {
+  const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const ids = new Set();
+  const start = Date.now();
+  const pending = ["white", "black"].map((color) => ({ color, moves: [], partidas: Infinity }));
+  for (let n = 0; n < PLAYER_QUERIES && pending.length && ids.size < max; n++) {
+    if (ids.size && Date.now() - start > PLAYER_MS) break;
+    pending.sort((a, b) => b.partidas - a.partidas);
+    const node = pending.shift();
+    let d;
+    try {
+      d = await playerGames({ cuenta, color: node.color }, { startFen, moves: node.moves, ritmos });
+    } catch (e) {
+      if (e.retryMs && ids.size) break; // con el límite de uso agotado, bastan los ids ya reunidos
+      throw e;
+    }
+    for (const { url } of d.enlaces) ids.add(url.split("/").at(-1));
+    for (const m of d.jugadas) if (m.uci) pending.push({ color: node.color, moves: [...node.moves, m.uci], partidas: m.partidas });
+  }
+  return [...ids].slice(0, max);
+}
+
+/** Partidas recientes de una cuenta, con sus jugadas y, si Lichess las analizó, la evaluación tras cada una. */
+export async function userGames(cuenta, { max, ritmos }) {
+  const q = new URLSearchParams({ max, evals: true, opening: false, clocks: false });
+  if (ritmos?.length) q.set("perfType", ritmos.join(","));
+  const options = { accept: "application/x-ndjson" };
+  let games = await getFresh(`${apiUrl()}/api/games/user/${encodeURIComponent(cuenta)}?${q}`, ndjson, options);
+  // Sin un token válido para la API, Lichess responde 404 aunque la cuenta exista; el explorador sí da los ids.
+  if (!games) {
+    const ids = await recentIds(cuenta, { max, ritmos });
+    if (!ids.length) return [];
+    games = await getFresh(`${apiUrl()}/api/games/export/_ids?evals=true`, ndjson, { ...options, body: ids.join(",") });
+  }
+  return (games ?? [])
+    .filter((g) => g.variant === "standard" && !g.initialFen && g.moves)
+    .map((g) => ({
+      id: g.id,
+      jugadas: g.moves,
+      ritmo: g.speed,
+      fecha: new Date(g.createdAt).toISOString().slice(0, 10),
+      evaluaciones: g.analysis?.map((a) => (a.eval === undefined ? { mate_en: a.mate } : { peones: a.eval / 100 })),
+    }));
 }

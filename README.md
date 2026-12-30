@@ -20,6 +20,7 @@ Creado por **[Marco Bulgarini Torres](https://www.linkedin.com/in/marco-bulgarin
 | «Busca ideas poco jugadas para las negras en el Dragón Acelerado» | Candidatas que el motor aprueba y los maestros apenas usan |
 | «Llevo blancas contra este jugador de Lichess: ¿qué le planteo?» | Su repertorio, dónde se desvía, qué ha cambiado y dónde puntúa peor |
 | «¿Con qué aperturas puntúo peor en Chess.com?» | El mismo análisis sobre tus propias partidas |
+| «Hazme un set de tests con mis partidas de Lichess» | Diez posiciones tuyas, de una en una: «¿Quién está mejor?», con la solución al contestar |
 | «Juguemos a la ciega, llevo negras, nivel 1800» | Una partida contra Stockfish que puedes retomar otro día |
 
 ### Por qué no basta con preguntarle a una IA
@@ -115,7 +116,7 @@ Elige el prompt `investigar-apertura` si tu cliente muestra los prompts de los s
 
 ## Herramientas
 
-Quince herramientas. Parámetros, valores por defecto y casos de uso en [CAPACIDADES.md](CAPACIDADES.md).
+Diecinueve herramientas. Parámetros, valores por defecto y casos de uso en [CAPACIDADES.md](CAPACIDADES.md).
 
 | Grupo | Herramienta | Uso |
 |---|---|---|
@@ -132,6 +133,10 @@ Quince herramientas. Parámetros, valores por defecto y casos de uso en [CAPACID
 | | `partida_jugar` | Hace tu jugada y devuelve la respuesta del motor |
 | | `partida_ver` | Lista las partidas guardadas o retoma una, con su PGN |
 | | `partida_gestionar` | Deshacer, abandonar, ofrecer tablas o continuar |
+| **Entrenar** | `test_generar` | Set de 10 tests «¿Quién está mejor?» con tus partidas de Lichess y la dificultad que elijas |
+| | `test_siguiente` | Muestra el siguiente test, sin la respuesta |
+| | `test_responder` | Guarda tu respuesta y da la solución, la línea y el enlace a tu partida |
+| | `test_ver` | Lista los sets guardados, o da el resultado y los fallos de uno |
 | **Tablero** | `tablero` | Imagen PNG de una posición |
 
 En las partidas, las jugadas van en notación española (`Cf3`, `0-0`; `Rg1` es rey). Para usar la inglesa, dilo al empezar. Las demás herramientas usan notación inglesa o UCI; tu asistente se encarga de traducir.
@@ -146,7 +151,7 @@ flowchart LR
     G <--> S[Stockfish 19<br>en tu equipo]
     G <--> L[Lichess<br>maestros, torneos, en línea]
     G <--> H[Chess.com<br>partidas públicas]
-    G --> R[Informes .md<br>y partidas .pgn]
+    G --> R[Informes .md, partidas .pgn<br>y tests .json]
 ```
 
 El [método de investigación](src/director.md) viaja dentro del servidor, así que funciona en cualquier cliente. Sus fases:
@@ -161,13 +166,14 @@ El [método de investigación](src/director.md) viaja dentro del servidor, así 
 
 ### Skills
 
-En `.claude/skills/` hay tres guías que Claude Code carga al abrirse en esta carpeta:
+En `.claude/skills/` hay cuatro guías que Claude Code carga al abrirse en esta carpeta:
 
 | Skill | Para qué |
 |---|---|
 | `investigar-apertura` | Aplicar el método y guardar los hallazgos en `repertorio/` |
 | `preparar-rival` | Preparar una partida contra un jugador concreto |
 | `jugar-partida` | Jugar contra el motor, retomar la partida y analizarla al terminar |
+| `entrenar-evaluacion` | Servir los tests de uno en uno, salir, retomar y repasar los fallos |
 
 ## Configuración
 
@@ -178,12 +184,13 @@ En `.claude/skills/` hay tres guías que Claude Code carga al abrirse en esta ca
 | `ENGINE_THREADS`, `ENGINE_HASH_MB` | Recursos del motor. Por defecto, todos los núcleos (máximo 16) y 256 MB |
 | `REPERTORIO_DIR` | Carpeta de los informes. Por defecto, `.gambit-agent-mcp/repertorio` en tu carpeta de usuario; `repertorio/` si se arranca con `tool.sh` o `start.sh` |
 | `PARTIDAS_DIR` | Carpeta de las partidas. Por defecto, `.gambit-agent-mcp/partidas` en tu carpeta de usuario |
+| `TESTS_DIR` | Carpeta de los sets de tests. Por defecto, `.gambit-agent-mcp/tests` en tu carpeta de usuario |
 
 **Motor más rápido.** En Linux, `sh native.sh` compila Stockfish para tu máquina y el servidor lo usa solo: de 2,1 a 2,8 veces más posiciones por segundo en nuestras pruebas. En Windows o Mac, descarga Stockfish e indica su ruta en `STOCKFISH_PATH`.
 
 **Otros motores UCI.** `STOCKFISH_PATH` admite también otros motores; hemos probado Berserk 20261210 y Ethereal 14.40. Los análisis y las partidas guardadas llevan el nombre del motor que trabajó. El nivel de juego solo funciona si el motor tiene la opción `UCI_Elo`, y esos dos no la tienen: si pides 1800, el servidor te avisa en vez de jugar a plena fuerza sin decirlo. Para jugar con nivel, quita `STOCKFISH_PATH` y usa el Stockfish incluido.
 
-**Privacidad.** El motor, los informes y las partidas se quedan en tu equipo. El servidor solo se conecta a `lichess.org`, `explorer.lichess.org` y `api.chess.com`, para enviar la posición, el jugador o la cuenta que consultas. Tu asistente de IA sí recibe los resultados.
+**Privacidad.** El motor, los informes, las partidas y los tests se quedan en tu equipo. El servidor solo se conecta a `lichess.org`, `explorer.lichess.org` y `api.chess.com`, para enviar la posición, el jugador o la cuenta que consultas. Tu asistente de IA sí recibe los resultados.
 
 ## Problemas frecuentes
 
@@ -221,7 +228,7 @@ npm run tool -- analizar_motor '{"jugadas":"1.e4 c5 2.Nf3 d6","segundos":30}'
 | `src/tools.js` | Definición y parámetros de las herramientas |
 | `src/director.md` | Método de investigación y formato del informe |
 | `src/engine.js`, `src/lichess.js`, `src/chesscom.js` | Motor y fuentes de datos |
-| `src/rival.js`, `src/partida.js`, `src/informes.js` | Preparación de rivales, partidas e informes |
+| `src/rival.js`, `src/partida.js`, `src/informes.js`, `src/tests.js` | Preparación de rivales, partidas, informes y tests |
 | `test/` | Pruebas; GitHub Actions las ejecuta en Linux y Windows |
 | `casos/` | Investigaciones publicadas |
 
