@@ -234,7 +234,9 @@ export async function userGames(cuenta, { max, ritmos }) {
     if (!ids.length) return [];
     games = await getFresh(`${apiUrl()}/api/games/export/_ids?evals=true`, ndjson, { ...options, body: ids.join(",") });
   }
-  return (games ?? [])
+  // Con varios ritmos, Lichess puede devolver más de `max`.
+  return [...new Map(games.map((g) => [g.id, g])).values()]
+    .slice(0, max)
     .filter((g) => g.variant === "standard" && !g.initialFen && g.moves)
     .map((g) => ({
       id: g.id,

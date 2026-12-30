@@ -30,6 +30,7 @@ const testsDir = (process.env.TESTS_DIR = mkdtempSync(join(tmpdir(), "tests-")))
 const { callTool, engine } = await import("../src/tools.js");
 const { readMove } = await import("../src/notacion.js");
 const { newGame, playMove, viewGame } = await import("../src/partida.js");
+const { userGames } = await import("../src/lichess.js");
 const { arrange, classify, generateTests } = await import("../src/tests.js");
 const { Engine, lastCompleteDepth, parseInfo } = await import("../src/engine.js");
 
@@ -493,6 +494,12 @@ test("tests: se generan con las partidas del usuario, se sirven de uno en uno y 
   const fens = JSON.parse(readFileSync(second.archivo, "utf8")).posiciones.map((p) => p.fen);
   assert.ok(!fens.some((f) => saved.some((p) => p.fen === f)), "Un set nuevo no repite posiciones");
   assert.equal((await callTool("test_ver")).sets.length, 2);
+});
+
+test("tests: no usa más partidas de las pedidas ni repite una", async () => {
+  const { games } = quietGames(8);
+  handler = () => ndjson([games[0], ...games]);
+  assert.deepEqual((await userGames("Usuario", { max: 5 })).map((g) => g.id), games.slice(0, 5).map((g) => g.id));
 });
 
 test("tests: si la API da 404, toma las partidas del explorador; sin bastantes, no guarda nada", async () => {

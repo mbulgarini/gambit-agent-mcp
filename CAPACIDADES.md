@@ -308,12 +308,12 @@ Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millo
 | Una investigación completa con el método del director | Cómo muestra cada cliente las instrucciones y el prompt del servidor |
 | Filtros de fecha, nivel y ritmo | Análisis de más de 240 segundos |
 | Comparación de candidatas y cambio de hilos y memoria | Preparación de rivales, Chess.com y partidas en Windows, fuera de las pruebas automáticas |
-| Treinta y una pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
+| Treinta y dos pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
 | Stockfish nativo en la nube, hasta profundidad 41 | Compilación nativa en otras máquinas |
 | Stockfish nativo en Windows mediante `STOCKFISH_PATH` | |
 | Berserk 20261210 y Ethereal 14.40 en Linux: análisis, nombre y aviso de nivel | Un motor real distinto de Stockfish que sí tenga `UCI_Elo` |
 | Preparación real contra una cuenta de Lichess y lectura de una cuenta de Chess.com | |
-| Tests: sets de las tres dificultades con cuentas reales de Lichess, a través del explorador | La descarga directa de partidas (`api/games/user`) con un token real, y la cuenta tomada del token |
+| Tests: sets de las tres dificultades con cuentas reales de Lichess, por el explorador y por descarga directa con la cuenta conectada en Windows | |
 | Guardar y actualizar hallazgos en `repertorio/` | Una partida completa entre una persona y el motor |
 | Partidas: guardar, retomar, deshacer, tablas y mate, con el motor real | Cómo muestra la imagen cada cliente MCP |
 | Nivel: a 2600 ganó 4 de 4 partidas rápidas contra sí mismo a 1320 | Equivalencia del nivel con el Elo de una persona |
