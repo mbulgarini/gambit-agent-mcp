@@ -370,9 +370,42 @@ test("el director solo nombra herramientas que existen", async () => {
   const { tools } = await import("../src/tools.js");
   const { INSTRUCTIONS } = await import("../src/director.js");
   const { metodo } = await callTool("director_metodo");
-  const named = (metodo + INSTRUCTIONS).match(/\b(?:partida|informe|director|analizar|explorar|evaluacion|buscar|preparar)_[a-z]+/g);
+  const { metodo: valorar } = await callTool("director_metodo", { tema: "valorar" });
+  assert.match(valorar, /valorar_posicion/);
+  const named = (metodo + valorar + INSTRUCTIONS).match(/\b(?:partida|informe|director|analizar|explorar|evaluacion|buscar|preparar|valorar)_[a-z]+/g);
   assert.deepEqual([...new Set(named)].filter((n) => n !== "partida_" && !tools[n]), []);
   assert.ok(INSTRUCTIONS.length < 2000, "Las instrucciones deben ser cortas");
+});
+
+test("valorar: peones, casillas y puestos avanzados", async () => {
+  // Blancas: c3 retrasado y f2 aislado. Negras: todos aislados, h4 pasado y doblados en «f».
+  const r = await callTool("valorar_posicion", { fen: "6k1/5p2/5p2/3p4/1P5p/2P5/P4P2/6K1 w - - 0 1" });
+  assert.deepEqual(r.negras.peones.aislados.sort(), ["d5", "f6", "f7", "h4"]);
+  assert.deepEqual(r.negras.peones.doblados_en_columna, ["f"]);
+  assert.deepEqual(r.negras.peones.pasados, ["h4"]);
+  assert.equal(r.negras.peones.islas, 3);
+  assert.deepEqual(r.blancas.peones.aislados, ["f2"]);
+  assert.deepEqual(r.blancas.peones.retrasados, ["c3"]);
+  assert.equal(r.material.diferencia_en_puntos_para_blancas, 0);
+  const s = await callTool("valorar_posicion", { jugadas: "1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 e5" });
+  assert.deepEqual(s.negras.peones.retrasados, ["d6"]);
+  assert.deepEqual(s.blancas.casillas.puestos_avanzados, ["d5"]);
+  assert.ok(s.negras.casillas.debiles.includes("d5"));
+});
+
+test("valorar: ataques, clavadas y turno cambiado, sin alterar la posición", async () => {
+  const jugadas = "1.e4 e5 2.Nf3 d6 3.Bb5 Nc6 4.d4";
+  const r = await callTool("valorar_posicion", { jugadas });
+  assert.equal(r.fen, (await callTool("posicion", { jugadas })).fen);
+  const knight = r.negras.atacadas_clavadas_o_sin_defensa.find((o) => o.pieza === "Nc6");
+  assert.deepEqual(knight, { pieza: "Nc6", atacada_por: ["Bb5"], defendida_por: ["b7"], clavada: true });
+  assert.deepEqual(r.negras.rey.puede_enrocar, ["corto", "largo"]);
+  assert.match(r.fen_con_el_otro_turno, / w KQkq - /);
+  const check = await callTool("valorar_posicion", { jugadas: "1.e4 e5 2.f4 Qh4" });
+  assert.equal(check.jaque, true);
+  assert.equal(check.fen_con_el_otro_turno, null);
+  await assert.rejects(callTool("valorar_posicion", { fen: "4k3/8/8/8/8/8/8/4RK2 w - - 0 1" }), /no es legal/);
+  await assert.rejects(callTool("valorar_posicion", { fen: "7k/5Q2/6K1/8/8/8/8/8 b - - 0 1" }), /ya terminó/);
 });
 
 test("informes: guarda, no pisa y conserva la línea", async () => {
@@ -416,7 +449,7 @@ test("informes: el servidor comprueba la etiqueta de novedad", async () => {
 test("MCP por stdio", async () => {
   const c = new Client({ name: "t", version: "1" });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: ["src/server.js"] }));
-  assert.equal((await c.listTools()).tools.length, 15);
+  assert.equal((await c.listTools()).tools.length, 16);
   assert.match(c.getInstructions(), /director_metodo/);
   const prompt = await c.getPrompt({ name: "investigar-apertura", arguments: { linea: "1.e4 c5", color: "negras" } });
   assert.match(prompt.messages[0].content.text, /1\.e4 c5\nJuego con: negras/);

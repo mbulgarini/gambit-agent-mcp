@@ -1,8 +1,8 @@
 # Capacidades del servidor de ajedrez
 
-Guía de `gambit-agent-mcp`, versión 0.1.0, revisada el 24 de diciembre de 2026.
+Guía de `gambit-agent-mcp`, versión 0.1.0, revisada el 31 de diciembre de 2026.
 
-El servidor ofrece a Claude quince herramientas para investigar aperturas, guardar informes, preparar partidas y jugar contra el motor. El método incorporado y las skills `investigar-apertura`, `preparar-rival` y `jugar-partida` indican en qué orden usarlas y cómo informar de los resultados. Los hallazgos se guardan en `repertorio/` y las partidas, en archivos PGN. Puede usarse en la nube, en un proyecto de Claude, o instalado en el equipo del usuario.
+El servidor ofrece a Claude dieciséis herramientas para investigar aperturas, valorar posiciones, guardar informes, preparar partidas y jugar contra el motor. El método incorporado y las skills `investigar-apertura`, `preparar-rival`, `jugar-partida` y `valorar-posicion` indican en qué orden usarlas y cómo informar de los resultados. Los hallazgos se guardan en `repertorio/` y las partidas, en archivos PGN. Puede usarse en la nube, en un proyecto de Claude, o instalado en el equipo del usuario.
 
 ## Qué conecta
 
@@ -64,6 +64,20 @@ Tiempos medidos en la nube con 4 hilos, en una posición de la Najdorf y con una
 El nativo analiza entre 2,1 y 2,8 veces más posiciones por segundo. Comparar varias jugadas a la vez tarda más.
 
 Las búsquedas se hacen de una en una. Los resultados pueden variar un poco entre ejecuciones porque el motor usa varios hilos.
+
+### `valorar_posicion`
+
+Mide los rasgos de una posición para los dos bandos. Son hechos calculados, no un veredicto: el método dice cómo leerlos y pide comprobarlos con el motor.
+
+- **Material y peones:** diferencia en puntos, islas, peones aislados, doblados, retrasados y pasados.
+- **Casillas:** puestos avanzados, casillas débiles, columnas abiertas y semiabiertas, y casillas controladas en campo rival.
+- **Piezas:** casillas útiles de cada una, de menos a más, y peones propios en el color de cada alfil.
+- **Objetivos:** piezas atacadas, clavadas o sin defensa, con sus atacantes y defensores.
+- **Rey:** enroques disponibles, peones que lo cubren y piezas rivales que miran su zona.
+- **`fen_con_el_otro_turno`:** la misma posición con el turno cambiado, para que el motor muestre la amenaza del rival. Es `null` si hay jaque.
+- **Necesita:** una posición legal y no terminada; funciona sin red.
+
+Límites: cuenta ataques directos, no los que pasan a través de otra pieza, y las casillas útiles no tienen en cuenta las clavadas.
 
 ### `explorar_partidas`
 
@@ -185,7 +199,7 @@ El método está en `src/director.md` y viaja dentro del servidor, también en e
 | Vía | Qué entrega |
 |---|---|
 | Instrucciones del servidor | Resumen de qué usar y reglas básicas, al conectarse. Depende de que el cliente las pase al modelo |
-| Herramienta `director_metodo` | El método completo; funciona en cualquier cliente |
+| Herramienta `director_metodo` | El método completo; funciona en cualquier cliente. Con `tema: valorar`, el de valorar posiciones (`src/valorar.md`) |
 | Prompt `investigar-apertura` | El método con el encargo ya escrito: `linea`, `color`, `busca`, `nivel` |
 | Skill `investigar-apertura` | El mismo método, más el guardado en GitHub |
 
@@ -215,6 +229,10 @@ Identifica al rival, elige ritmos parecidos a los de la partida, reconstruye su 
 
 Acuerda color, nivel y modalidad, pasa cada jugada tal como se escribe y muestra el tablero o solo el texto. Durante la partida no da evaluaciones ni consejos si no se piden. Al terminar, entrega el PGN y ofrece un análisis de errores. Una foto de una posición se lee y se confirma antes de empezar.
 
+## Skill `valorar-posicion`
+
+Explica quién está mejor y por qué, separa los rasgos duraderos de los pasajeros y descarta las debilidades que nadie puede aprovechar. Termina con un plan y una o dos jugadas comprobadas con el motor. En una partida entera, se centra en los momentos en que cambió la evaluación.
+
 ## Casos de uso
 
 | Caso | Ejemplo de petición | Condiciones iniciales |
@@ -228,6 +246,7 @@ Acuerda color, nivel y modalidad, pasa cada jugada tal como se escribe y muestra
 | Preparar una partida | «Llevo blancas contra este jugador: ¿qué le planteo?» | Nombre o cuenta de Lichess o Chess.com, color y ritmo de la partida |
 | Revisar las aperturas propias | «¿Con qué aperturas puntúo peor en Chess.com?» | Usuario y color |
 | Consultar lo ya investigado | «¿Qué tenemos guardado sobre la Najdorf?» | Ninguna |
+| Valorar una posición | «Llevo blancas: ¿qué tengo bien, qué tengo mal y qué plan sigo?» | FEN o jugadas, y color |
 | Jugar contra el motor | «Juguemos a la ciega, llevo negras, nivel 1800» | Color, nivel y modalidad |
 | Retomar una partida | «Sigo la partida de ayer: Cf3» | Ninguna |
 | Practicar una posición | «Juguemos desde esta foto» | Foto o FEN, confirmado antes de empezar |
@@ -255,7 +274,7 @@ Conviene indicar también el color, si se busca ventaja o solidez, y las jugadas
 
 En los hilos de un proyecto de Claude, el servidor MCP no se conecta automáticamente. Las skills ejecutan las mismas herramientas por terminal.
 
-Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millones de posiciones por segundo y profundidad 35 en 51 segundos en la Najdorf. Sin conexión funcionan `posicion`, `analizar_motor`, `tablero` y las partidas.
+Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millones de posiciones por segundo y profundidad 35 en 51 segundos en la Najdorf. Sin conexión funcionan `posicion`, `analizar_motor`, `valorar_posicion`, `tablero` y las partidas.
 
 ## Límites
 
@@ -279,7 +298,7 @@ Referencia en Windows, con un i5-12500, 6 hilos y 256 MB de hash: unos 3,5 millo
 | Una investigación completa con el método del director | Cómo muestra cada cliente las instrucciones y el prompt del servidor |
 | Filtros de fecha, nivel y ritmo | Análisis de más de 240 segundos |
 | Comparación de candidatas y cambio de hilos y memoria | Preparación de rivales, Chess.com y partidas en Windows, fuera de las pruebas automáticas |
-| Veintiocho pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
+| Treinta pruebas automáticas, con motor real, con otro simulado y con Lichess y Chess.com simulados | Despliegue en un servidor remoto |
 | Stockfish nativo en la nube, hasta profundidad 41 | Compilación nativa en otras máquinas |
 | Stockfish nativo en Windows mediante `STOCKFISH_PATH` | |
 | Berserk 20261210 y Ethereal 14.40 en Linux: análisis, nombre y aviso de nivel | Un motor real distinto de Stockfish que sí tenga `UCI_Elo` |

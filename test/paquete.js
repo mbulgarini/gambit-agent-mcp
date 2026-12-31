@@ -65,7 +65,7 @@ try {
   const tarball = join(dir, info.filename);
 
   await withServer(tarball, { LICHESS_TOKEN: "token-de-prueba" }, async (client) => {
-    assert.equal((await client.listTools()).tools.length, 15);
+    assert.equal((await client.listTools()).tools.length, 16);
     const db = await call(client, "explorar_partidas", { jugadas: "1.e4", base: "lichess" });
     assert.equal(db.error, false, db.text);
     const engine = await call(client, "analizar_motor", { jugadas: "1.e4 c5", segundos: 2, lineas: 1 });
