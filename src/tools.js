@@ -8,6 +8,7 @@ import { DEFAULT_ELO, GAME_ID, manageGame, newGame, playMove, viewGame } from ".
 import { buildPosition, lineToSan } from "./position.js";
 import { prepareRival } from "./rival.js";
 import { boardPng } from "./tablero.js";
+import { measure } from "./valoracion.js";
 
 export const engine = new Engine();
 
@@ -37,8 +38,9 @@ export const tools = {
   director_metodo: {
     description:
       "Método de investigación: qué herramienta usar, cuándo, con qué parámetros y el formato del informe. " +
-      "Llámala una vez antes de investigar una línea, buscar novedades o preparar un informe.",
-    schema: {},
+      "Llámala una vez antes de investigar una línea, buscar novedades o preparar un informe, y con tema «valorar» antes de " +
+      "explicar los puntos fuertes y débiles de una posición.",
+    schema: { tema: z.enum(["investigar", "valorar"]).default("investigar") },
     run: directorMethod,
   },
 
@@ -84,6 +86,18 @@ export const tools = {
         candidates,
       });
       return { fen: p.fen, ...res };
+    },
+  },
+
+  valorar_posicion: {
+    description:
+      "Mide los rasgos de una posición para los dos bandos: peones, casillas débiles, actividad de cada pieza, reyes y piezas " +
+      "atacadas o sin defensa. Úsala para explicar quién está mejor y por qué. Son hechos, no un veredicto: compruébalos con analizar_motor.",
+    schema: position,
+    async run(a) {
+      const { chess } = buildPosition(a);
+      if (chess.isGameOver()) throw new Error("La partida ya terminó en esa posición.");
+      return measure(chess);
     },
   },
 
