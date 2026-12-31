@@ -21,6 +21,7 @@ Creado por **[Marco Bulgarini Torres](https://www.linkedin.com/in/marco-bulgarin
 | «Llevo blancas contra este jugador de Lichess: ¿qué le planteo?» | Su repertorio, dónde se desvía, qué ha cambiado y dónde puntúa peor |
 | «¿Con qué aperturas puntúo peor en Chess.com?» | El mismo análisis sobre tus propias partidas |
 | «Hazme un set de tests con mis partidas de Lichess» | Diez posiciones tuyas, de una en una: «¿Quién está mejor?», con la solución al contestar |
+| «Llevo blancas aquí: ¿qué tengo bien, qué tengo mal y qué hago?» | Puntos fuertes y débiles de los dos bandos, y un plan comprobado con el motor |
 | «Juguemos a la ciega, llevo negras, nivel 1800» | Una partida contra Stockfish que puedes retomar otro día |
 
 ### Por qué no basta con preguntarle a una IA
@@ -116,13 +117,14 @@ Elige el prompt `investigar-apertura` si tu cliente muestra los prompts de los s
 
 ## Herramientas
 
-Diecinueve herramientas. Parámetros, valores por defecto y casos de uso en [CAPACIDADES.md](CAPACIDADES.md).
+Veinte herramientas. Parámetros, valores por defecto y casos de uso en [CAPACIDADES.md](CAPACIDADES.md).
 
 | Grupo | Herramienta | Uso |
 |---|---|---|
 | **Método** | `director_metodo` | Qué herramienta usar, cuándo y con qué formato de informe |
 | **Investigar** | `posicion` | Valida jugadas y devuelve FEN y jugadas legales |
 | | `analizar_motor` | Varias líneas, comparación de candidatas, evaluación y WDL |
+| | `valorar_posicion` | Peones, casillas, actividad, reyes y piezas sin defensa de los dos bandos |
 | | `explorar_partidas` | Estadísticas y partidas: maestros, retransmisiones y Lichess |
 | | `evaluacion_nube` | Evaluaciones ya guardadas en Lichess |
 | | `buscar_novedad` | Primera posición de una línea sin partidas de maestros, contrastada con otras bases |
@@ -166,7 +168,7 @@ El [método de investigación](src/director.md) viaja dentro del servidor, así 
 
 ### Skills
 
-En `.claude/skills/` hay cuatro guías que Claude Code carga al abrirse en esta carpeta:
+En `.claude/skills/` hay cinco guías que Claude Code carga al abrirse en esta carpeta:
 
 | Skill | Para qué |
 |---|---|
@@ -174,6 +176,7 @@ En `.claude/skills/` hay cuatro guías que Claude Code carga al abrirse en esta 
 | `preparar-rival` | Preparar una partida contra un jugador concreto |
 | `jugar-partida` | Jugar contra el motor, retomar la partida y analizarla al terminar |
 | `entrenar-evaluacion` | Servir los tests de uno en uno, salir, retomar y repasar los fallos |
+| `valorar-posicion` | Explicar quién está mejor, qué puntos fuertes y débiles hay y qué plan seguir |
 
 ## Configuración
 
@@ -227,6 +230,7 @@ npm run tool -- analizar_motor '{"jugadas":"1.e4 c5 2.Nf3 d6","segundos":30}'
 |---|---|
 | `src/tools.js` | Definición y parámetros de las herramientas |
 | `src/director.md` | Método de investigación y formato del informe |
+| `src/valorar.md`, `src/valoracion.js` | Método para valorar una posición y medición de sus rasgos |
 | `src/engine.js`, `src/lichess.js`, `src/chesscom.js` | Motor y fuentes de datos |
 | `src/rival.js`, `src/partida.js`, `src/informes.js`, `src/tests.js` | Preparación de rivales, partidas, informes y tests |
 | `test/` | Pruebas; GitHub Actions las ejecuta en Linux y Windows |
