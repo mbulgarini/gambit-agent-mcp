@@ -242,6 +242,10 @@ npm run tool -- analizar_motor '{"jugadas":"1.e4 c5 2.Nf3 d6","segundos":30}'
 
 Los errores y las propuestas son bienvenidos en [Issues](https://github.com/mbulgarini/gambit-agent-mcp/issues). Incluye la línea o el FEN y, si puedes, la salida de la herramienta.
 
+## Apoya el proyecto
+
+Gambit Agent es gratuito y de código abierto. Si te sirve, puedes [apoyarlo en GitHub Sponsors](https://github.com/sponsors/mbulgarini) para ayudar a mantenerlo y mejorarlo.
+
 ## Autor
 
 **Marco Bulgarini Torres** · [LinkedIn](https://www.linkedin.com/in/marco-bulgarini-torres-918a34249/) · [GitHub](https://github.com/mbulgarini)
