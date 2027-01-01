@@ -26,14 +26,17 @@ const base = `http://127.0.0.1:${fake.address().port}`;
 process.env.LICHESS_EXPLORER_URL = process.env.LICHESS_API_URL = process.env.CHESSCOM_API_URL = base;
 process.env.NO_PROXY = process.env.no_proxy = "127.0.0.1";
 const partidas = (process.env.PARTIDAS_DIR = mkdtempSync(join(tmpdir(), "partidas-")));
+const testsDir = (process.env.TESTS_DIR = mkdtempSync(join(tmpdir(), "tests-")));
 const { callTool, engine } = await import("../src/tools.js");
 const { readMove } = await import("../src/notacion.js");
 const { newGame, playMove, viewGame } = await import("../src/partida.js");
+const { userGames } = await import("../src/lichess.js");
+const { arrange, classify, generateTests } = await import("../src/tests.js");
 const { Engine, lastCompleteDepth, parseInfo } = await import("../src/engine.js");
 
 const db = (n) => [200, { white: n, draws: 0, black: 0, moves: [], topGames: [] }];
 beforeEach(() => (handler = () => [500, {}]));
-after(() => { engine.close(); fake.close(); rmSync(partidas, { recursive: true, force: true }); });
+after(() => { engine.close(); fake.close(); rmSync(partidas, { recursive: true, force: true }); rmSync(testsDir, { recursive: true, force: true }); });
 
 test("SAN, UCI y PGN dan la misma posición", async () => {
   const a = await callTool("posicion", { jugadas: "1.e4 e5 2.Nf3 {com} Nc6 3.Bb5" });
@@ -446,10 +449,119 @@ test("informes: el servidor comprueba la etiqueta de novedad", async () => {
   }
 });
 
+test("tests: la dificultad depende de la ventaja y del material", () => {
+  assert.equal(classify("facil", 3, 2), "blancas");
+  assert.equal(classify("facil", 3, 0), null);
+  assert.equal(classify("media", -1.5, 0), "negras");
+  assert.equal(classify("media", -2.5, 6), null, "Una pieza de más que no cuenta es para difícil");
+  assert.equal(classify("dificil", -1, 1), "negras");
+  assert.equal(classify("dificil", 1, 1), null);
+  assert.equal(classify("media", 0.5, 0), null, "La zona discutible se descarta");
+  assert.equal(classify("media", 0.2, 0), "igualado");
+  const order = arrange("BBBBIIINNN".split("").map((respuesta) => ({ respuesta }))).map((p) => p.respuesta).join("");
+  assert.ok(!/(.)\1\1/.test(order), order);
+});
+
+/** Partidas de maniobras, sin capturas ni jaques, con una evaluación fija cada una; `evals` da la de cada posición. */
+function quietGames(n) {
+  const evals = new Map();
+  let seed = 7;
+  const random = (max) => (seed = (seed * 48271) % 2147483647) % max;
+  const games = Array.from({ length: n }, (_, i) => {
+    const cp = [150, 0, -150][i % 3];
+    const chess = new Chess();
+    for (let ply = 0; ply < 40; ply++) {
+      const quiet = chess.moves().filter((m) => !/[x+#=]/.test(m));
+      if (!quiet.length) break;
+      chess.move(quiet[random(quiet.length)]);
+      evals.set(chess.fen(), cp);
+    }
+    const moves = chess.history();
+    return { id: `partida${i}`, variant: "standard", speed: "rapid", createdAt: 1700000000000, moves: moves.join(" "), analysis: moves.map(() => ({ eval: cp })) };
+  });
+  const analyze = async ({ fen }) => {
+    const jugada = new Chess(fen).moves().find((m) => !/[x+#=]/.test(m)) ?? "x";
+    return { motor: "Simulado", lineas: [{ jugada, variante: jugada, profundidad: 20, evaluacion: { peones: evals.get(fen) / 100 } }] };
+  };
+  return { games, engine: { analyze } };
+}
+const ndjson = (list) => [200, list.at(-1), list.slice(0, -1).map((g) => JSON.stringify(g) + "\n").join("")];
+
+test("tests: se generan con las partidas del usuario, se sirven de uno en uno y se retoman", async () => {
+  const { games, engine: simulated } = quietGames(30);
+  handler = (u) => (u.pathname === "/api/games/user/Usuario" ? ndjson(games) : [500, {}]);
+  const made = await generateTests(simulated, { cuenta_lichess: "Usuario", dificultad: "media" });
+  assert.equal(made.total, 10);
+  assert.ok(!JSON.stringify(made).includes("respuesta\""), "La respuesta no se adelanta");
+  const saved = JSON.parse(readFileSync(made.archivo, "utf8")).posiciones;
+  const count = (a) => saved.filter((p) => p.respuesta === a).length;
+  assert.deepEqual([count("blancas"), count("igualado"), count("negras")].sort(), [3, 3, 4]);
+  assert.equal(new Set(saved.map((p) => p.partida.split("#")[0])).size, 10, "Una posición por partida");
+
+  const first = await callTool("test_siguiente");
+  assert.equal(first.numero, 1);
+  assert.equal(first.fen, saved[0].fen);
+  assert.deepEqual(Object.keys(first).sort(), ["fen", "id", "imagen", "numero", "opciones", "pregunta", "total", "turno"]);
+  assert.equal(first.imagen.png.subarray(1, 4).toString(), "PNG");
+  await assert.rejects(callTool("test_responder", { id: made.id, numero: 2, respuesta: "blancas" }), /Toca la posición 1/);
+
+  const wrong = ["blancas", "igualado", "negras"].find((a) => a !== saved[0].respuesta);
+  const bad = await callTool("test_responder", { id: made.id, numero: 1, respuesta: wrong });
+  assert.equal(bad.acierto, false);
+  assert.equal(bad.respuesta, saved[0].respuesta);
+  const again = await callTool("test_responder", { id: made.id, numero: 1, respuesta: saved[0].respuesta });
+  assert.equal(again.acierto, false, "Repetir no cambia la respuesta");
+  // Salir y volver: el estado está en el archivo.
+  assert.equal((await callTool("test_ver", { id: made.id })).estado, "en_curso");
+  assert.equal((await callTool("test_siguiente")).numero, 2);
+
+  let last;
+  for (let n = 2; n <= 10; n++) last = await callTool("test_responder", { id: made.id, numero: n, respuesta: saved[n - 1].respuesta });
+  assert.equal(last.quedan, 0);
+  assert.equal(last.resultado.aciertos, 9);
+  assert.deepEqual(last.resultado.fallos.map((f) => f.numero), [1]);
+  assert.equal((await callTool("test_siguiente", { id: made.id })).estado, "terminado");
+  await assert.rejects(callTool("test_siguiente"), /ningún set pendiente/);
+
+  const second = await generateTests(simulated, { cuenta_lichess: "Usuario", dificultad: "media" });
+  const fens = JSON.parse(readFileSync(second.archivo, "utf8")).posiciones.map((p) => p.fen);
+  assert.ok(!fens.some((f) => saved.some((p) => p.fen === f)), "Un set nuevo no repite posiciones");
+  assert.equal((await callTool("test_ver")).sets.length, 2);
+});
+
+test("tests: no usa más partidas de las pedidas ni repite una", async () => {
+  const { games } = quietGames(8);
+  handler = () => ndjson([games[0], ...games]);
+  assert.deepEqual((await userGames("Usuario", { max: 5 })).map((g) => g.id), games.slice(0, 5).map((g) => g.id));
+});
+
+test("tests: si la API da 404, toma las partidas del explorador; sin bastantes, no guarda nada", async () => {
+  const { games, engine: simulated } = quietGames(30);
+  let exported;
+  handler = (u, req) => {
+    if (u.pathname.startsWith("/api/games/user/")) return [404, {}];
+    if (u.pathname === "/player") {
+      return [200, { white: 30, draws: 0, black: 0, moves: [], recentGames: games.map((g) => ({ id: g.id, month: "2023-11" })) }];
+    }
+    exported = req.method;
+    return ndjson(games);
+  };
+  const before = (await callTool("test_ver")).sets.length;
+  assert.equal((await generateTests(simulated, { cuenta_lichess: "Otra", dificultad: "media" })).partidas_revisadas, 30);
+  assert.equal(exported, "POST");
+  await assert.rejects(generateTests(simulated, { cuenta_lichess: "Otra", dificultad: "facil" }), /Solo salieron/);
+  assert.equal((await callTool("test_ver")).sets.length, before + 1);
+  handler = () => [401, {}];
+  await assert.rejects(callTool("test_generar", { cuenta_lichess: "Otra", dificultad: "media" }), /401/);
+  await assert.rejects(callTool("test_generar", { dificultad: "media" }), /pregunta al usuario/);
+  await assert.rejects(callTool("test_generar", { cuenta_lichess: "Otra" }), /dificultad/);
+  await assert.rejects(callTool("test_ver", { id: "../secreto" }));
+});
+
 test("MCP por stdio", async () => {
   const c = new Client({ name: "t", version: "1" });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: ["src/server.js"] }));
-  assert.equal((await c.listTools()).tools.length, 16);
+  assert.equal((await c.listTools()).tools.length, 20);
   assert.match(c.getInstructions(), /director_metodo/);
   const prompt = await c.getPrompt({ name: "investigar-apertura", arguments: { linea: "1.e4 c5", color: "negras" } });
   assert.match(prompt.messages[0].content.text, /1\.e4 c5\nJuego con: negras/);

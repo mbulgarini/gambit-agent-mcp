@@ -8,6 +8,7 @@ import { DEFAULT_ELO, GAME_ID, manageGame, newGame, playMove, viewGame } from ".
 import { buildPosition, lineToSan } from "./position.js";
 import { prepareRival } from "./rival.js";
 import { boardPng } from "./tablero.js";
+import { ANSWERS, answerTest, generateTests, LEVELS, nextTest, TEST_ID, viewTests } from "./tests.js";
 import { measure } from "./valoracion.js";
 
 export const engine = new Engine();
@@ -348,6 +349,54 @@ export const tools = {
       imagen: image,
     },
     run: (a) => manageGame(engine, a),
+  },
+
+  test_generar: {
+    description:
+      "Crea un set de 10 tests «¿Quién está mejor?» con posiciones de las partidas del propio usuario en Lichess y lo guarda en " +
+      "su equipo. Antes, pregúntale la dificultad y su cuenta; no las elijas tú. Tarda de uno a cuatro minutos: avísale. " +
+      "Después sirve los tests de uno en uno con test_siguiente.",
+    annotations: WRITES,
+    schema: {
+      cuenta_lichess: account.describe("Cuenta del usuario. Si falta, la del token conectado"),
+      dificultad: z
+        .enum(LEVELS)
+        .describe(
+          "La elige el usuario. facil: ventaja grande y con más material. media: ventaja clara que apenas se ve contando piezas. " +
+            "dificil: ventaja pequeña, sin más material o incluso con menos",
+        ),
+      ritmos: z.array(z.enum(SPEEDS)).optional().describe("Solo partidas de estos ritmos"),
+    },
+    run: (a) => generateTests(engine, a),
+  },
+
+  test_siguiente: {
+    description:
+      "Devuelve el primer test sin contestar de un set, con el tablero; sin id, el del set pendiente más reciente. Muestra el " +
+      "tablero, di a quién le toca, pregunta quién está mejor (blancas, igualado o negras) y espera la respuesta. No des pistas " +
+      "ni analices la posición antes.",
+    schema: { id: z.string().regex(TEST_ID).optional() },
+    run: nextTest,
+  },
+
+  test_responder: {
+    description:
+      "Guarda la respuesta del usuario a un test y devuelve la solución, la línea del motor y el enlace a su partida. Explícale " +
+      "en pocas frases por qué, solo con esos datos, y sigue con test_siguiente hasta que diga que quiere salir o no quede " +
+      "ninguno. Si sale, usa test_ver con el id y dile que puede retomarlo.",
+    annotations: WRITES,
+    schema: {
+      id: z.string().regex(TEST_ID),
+      numero: z.number().int().min(1).max(10).describe("El número que dio test_siguiente"),
+      respuesta: z.enum(ANSWERS).describe("Lo que contestó el usuario, nunca una respuesta tuya"),
+    },
+    run: answerTest,
+  },
+
+  test_ver: {
+    description: "Sin id, lista los sets de tests guardados y sus aciertos. Con id, da el resultado hasta ahora y los fallos, para salir o repasar.",
+    schema: { id: z.string().regex(TEST_ID).optional() },
+    run: viewTests,
   },
 };
 

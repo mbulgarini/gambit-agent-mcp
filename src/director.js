@@ -4,7 +4,7 @@ const FILES = { investigar: "./director.md", valorar: "./valorar.md" };
 const method = (tema = "investigar") => readFile(new URL(FILES[tema], import.meta.url), "utf8");
 
 /** Lo que recibe el cliente al conectarse. Debe ser corto: algunos lo recortan. */
-export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, valoración de posiciones, preparación de rivales y partidas contra el motor.
+export const INSTRUCTIONS = `Servidor de ajedrez: aperturas, valoración de posiciones, preparación de rivales, partidas contra el motor y tests de evaluación.
 
 Qué usar:
 - Un dato suelto: una herramienta y respuesta breve.
@@ -12,6 +12,7 @@ Qué usar:
 - Explicar quién está mejor, o los puntos fuertes y débiles de una posición: director_metodo con tema «valorar», valorar_posicion y analizar_motor.
 - Un rival: buscar_jugador, preparar_rival y después investiga la línea que vayas a recomendar.
 - Jugar: partida_nueva y partida_jugar, sin evaluaciones ni consejos salvo que los pidan.
+- Tests «¿Quién está mejor?» con sus partidas: pregunta la dificultad (facil, media o dificil), test_generar, y luego test_siguiente y test_responder de uno en uno hasta el décimo o hasta que quiera salir.
 
 Reglas:
 - No des jugadas, evaluaciones ni estadísticas de memoria: solo lo que devuelvan las herramientas.
